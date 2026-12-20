@@ -1,0 +1,145 @@
+"""Builds data/prices.json from data/manual.json plus (if keys are set) Rakuten Travel VacantHotelSearch.
+
+Env:
+  RAKUTEN_APP_ID, RAKUTEN_ACCESS_KEY  required for the API step (skipped when missing)
+  RAKUTEN_AFFILIATE_ID                optional, makes reserve links affiliate links
+  SITE_URL                            the domain registered as the app's "allowed website" (sent as Referer/Origin)
+  START, END                          check-in date range, YYYY-MM-DD (default 2027-02-01 .. 2027-03-31)
+"""
+import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+API = "https://openapi.rakuten.co.jp/engine/api/Travel/VacantHotelSearch/20170426"
+JST = timezone(timedelta(hours=9))
+
+
+def load(name):
+    return json.loads((ROOT / "data" / name).read_text(encoding="utf-8"))
+
+
+def iter_plans(resp):
+    """Yield (hotelNo, roomBasicInfo, dailyCharge) from a VacantHotelSearch JSON response (formatVersion 1 or 2)."""
+    for h in resp.get("hotels", []):
+        parts = h.get("hotel", h) if isinstance(h, dict) else h  # v1: {"hotel":[...]}, v2: [...]
+        hotel_no, rooms = None, []
+        for part in parts:
+            if "hotelBasicInfo" in part:
+                hotel_no = part["hotelBasicInfo"].get("hotelNo")
+            if "roomInfo" in part:
+                rooms.extend(part["roomInfo"])
+        basic = None
+        for item in rooms:  # roomInfo alternates roomBasicInfo, dailyCharge
+            if "roomBasicInfo" in item:
+                basic = item["roomBasicInfo"]
+            elif "dailyCharge" in item and basic is not None:
+                yield hotel_no, basic, item["dailyCharge"]
+                basic = None
+
+
+def cheapest_two_meal(resp):
+    """{hotelNo: (total, reserveUrl)} keeping only plans with dinner AND breakfast."""
+    best = {}
+    for no, basic, charge in iter_plans(resp):
+        if basic.get("withDinnerFlag") != 1 or basic.get("withBreakfastFlag") != 1:
+            continue
+        total = charge.get("total")
+        if not total:
+            continue
+        if no not in best or total < best[no][0]:
+            best[no] = (int(total), basic.get("reserveUrl"))
+    return best
+
+
+def call(params, key, site):
+    url = API + "?" + urllib.parse.urlencode(params)
+    headers = {"accessKey": key}
+    if site:
+        headers |= {"Referer": site, "Origin": site.rstrip("/")}
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:  # Rakuten answers 404 not_found when nothing is vacant
+                return {}
+            if e.code in (429, 503) and attempt < 3:
+                time.sleep(5 * (attempt + 1))
+                continue
+            sys.exit(f"Rakuten API {e.code}: {e.read()[:300]!r}")  # stop: keep yesterday's prices.json untouched
+    return {}
+
+
+def fetch_rakuten(hotels, start, end):
+    app_id, key = os.environ.get("RAKUTEN_APP_ID"), os.environ.get("RAKUTEN_ACCESS_KEY")
+    if not (app_id and key):
+        print("Rakuten keys not set: skipping API step")
+        return None
+    by_no = {h["rakutenNo"]: h["id"] for h in hotels if h.get("rakutenNo")}
+    nos = list(by_no)
+    out = {}
+    d = start
+    while d <= end:
+        found = {}
+        for i in range(0, len(nos), 15):  # API takes up to 15 hotelNo per request
+            page = 1
+            while True:
+                params = {
+                    "applicationId": app_id, "format": "json", "formatVersion": 2,
+                    "hotelNo": ",".join(map(str, nos[i:i + 15])),
+                    "checkinDate": d.isoformat(), "checkoutDate": (d + timedelta(days=1)).isoformat(),
+                    "adultNum": 2, "roomNum": 1, "searchPattern": 1,
+                    "squeezeCondition": "breakfast,dinner", "hits": 30, "page": page,
+                }
+                if os.environ.get("RAKUTEN_AFFILIATE_ID"):
+                    params["affiliateId"] = os.environ["RAKUTEN_AFFILIATE_ID"]
+                resp = call(params, key, os.environ.get("SITE_URL"))
+                for no, v in cheapest_two_meal(resp).items():
+                    if no not in found or v[0] < found[no][0]:
+                        found[no] = v
+                time.sleep(1.1)  # 1 request/second per applicationId
+                if page >= resp.get("pagingInfo", {}).get("pageCount", 1):
+                    break
+                page += 1
+        out[d.isoformat()] = {
+            by_no[no]: ({"total": found[no][0], "url": found[no][1]} if no in found else {"soldOut": True})
+            for no in nos
+        }
+        d += timedelta(days=1)
+    return out
+
+
+def build(hotels, manual, rakuten, previous):
+    nights = {}
+    for p in manual["prices"]:
+        entry = {"soldOut": True} if p.get("soldOut") else {"total": p["total"]}
+        nights.setdefault(p["date"], {}).setdefault(p["hotelId"], {})[p["site"]] = entry
+    if rakuten is None:  # no keys: carry over earlier API data instead of dropping it
+        rakuten = {d: {h: s["rakuten"] for h, s in hs.items() if "rakuten" in s}
+                   for d, hs in previous.get("nights", {}).items()}
+    for d, hs in rakuten.items():
+        for hid, entry in hs.items():
+            nights.setdefault(d, {}).setdefault(hid, {})["rakuten"] = entry
+    return {
+        "updatedAt": datetime.now(JST).isoformat(timespec="minutes"),
+        "manualCheckedAt": manual.get("checkedAt"),
+        "hotels": hotels,
+        "nights": dict(sorted(nights.items())),
+    }
+
+
+def main():
+    hotels = load("hotels.json")["hotels"]
+    manual = load("manual.json")
+    out_path = ROOT / "data" / "prices.json"
+    previous = json.loads(out_path.read_text(encoding="utf-8")) if out_path.exists() else {}
+    start = date.fromisoformat(os.environ.get("START", "2027-02-01"))
+    end = date.fromisoformat(os.environ.get("END", "2027-03-31"))
+    data = build(hotels, manual, fetch_rakuten(hotels, start, end), previous)
+    out_path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"wrote {out_path} ({len(data['nights'])} nights)")
+
+
+if __name__ == "__main__":
+    main()

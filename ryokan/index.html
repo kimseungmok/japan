@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>아타미 가성비 료칸 최저가 달력</title>
+<meta name="claude:search" content="A two-month calendar of the cheapest ryokan night near Atami and Yugawara with a private family bath, dinner and breakfast. Each day shows the lowest per-person price, colored cheap to expensive, plus how much a one-day leave saves versus the nearest weekend night. Tapping a day lists the inns with prices and booking links per site.">
+<meta name="color-scheme" content="light">
+<style>
+  :root{--bg:#faf7f2;--ink:#2a2420;--sub:#7a6f66;--line:#e8e0d6;--card:#fff;
+        --lo:#2f8f5b;--lo-bg:#e3f3e9;--mid:#b07a12;--mid-bg:#fbf0d9;--hi:#c2413a;--hi-bg:#fbe4e1;--accent:#8a4b2a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+  main{max-width:720px;margin:0 auto;padding:20px 14px 60px}
+  h1{font-size:22px;margin:4px 0 2px;letter-spacing:-.02em}
+  .lead{color:var(--sub);margin:0 0 14px;font-size:14px}
+  .rule{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--sub);margin-bottom:16px}
+  .rule b{color:var(--ink)}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin:8px 0 0}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  h2{font-size:17px;margin:22px 0 8px}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .dow{font-size:11px;text-align:center;color:var(--sub);padding:2px 0}
+  .dow.sat{color:#3f6fb5}.dow.sun{color:var(--hi)}
+  .day{min-height:64px;border-radius:9px;background:var(--card);border:1px solid var(--line);padding:4px 4px 3px;
+       display:flex;flex-direction:column;gap:1px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+  .day:disabled{cursor:default;opacity:.45}
+  .day .n{font-size:12px;font-weight:600}
+  .day .n.hol,.day .n.sun{color:var(--hi)} .day .n.sat{color:#3f6fb5}
+  .day .p{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:auto}
+  .day .s{font-size:10px;color:var(--lo);font-weight:600;line-height:1.2}
+  .day.lo{background:var(--lo-bg);border-color:#bfe2cc}.day.lo .p{color:var(--lo)}
+  .day.mid{background:var(--mid-bg);border-color:#f0dcae}.day.mid .p{color:var(--mid)}
+  .day.hi{background:var(--hi-bg);border-color:#f3c4be}.day.hi .p{color:var(--hi)}
+  .day.out .p{color:var(--hi);font-weight:600;font-size:11px}
+  .day[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+  #detail{margin-top:18px;scroll-margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;
+          padding:14px;box-shadow:0 -6px 20px rgba(60,40,20,.08)}
+  #detail h3{margin:0 0 2px;font-size:16px}
+  #detail .meta{color:var(--sub);font-size:13px;margin-bottom:8px}
+  .save{display:inline-block;background:var(--lo-bg);color:var(--lo);font-weight:700;font-size:13px;border-radius:999px;padding:2px 10px;margin:2px 0 8px}
+  .h{border-top:1px solid var(--line);padding:9px 0}
+  .h:first-of-type{border-top:0}
+  .h .t{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+  .h .t span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .h .info{font-size:12px;color:var(--sub);margin:2px 0 6px}
+  .sites{display:flex;gap:6px;flex-wrap:wrap}
+  .sites a,.sites span{font-size:12px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;text-decoration:none;color:var(--ink);background:var(--bg)}
+  .sites a.best{border-color:var(--accent);color:var(--accent);font-weight:700}
+  .sites span{color:var(--sub)}
+  footer{margin-top:24px;font-size:11px;color:var(--sub)}
+  .err{color:var(--hi)}
+</style>
+</head>
+<body>
+<main>
+  <h1>아타미 가성비 료칸 최저가 달력</h1>
+  <p class="lead">가족탕 + 석식 + 조식을 갖춘 곳만 골라, 2인 1실 1박 기준 1인당 최저가를 날짜별로 보여줘요.</p>
+  <div class="rule">
+    <b>휴가 계산법</b>: 체크인 날과 체크아웃 날 중 평일(공휴일 제외)인 날 수가 필요한 휴가예요.
+    초록 글씨는 휴가 없이 갈 수 있는 가장 가까운 날(토요일 밤 등)보다 1인당 얼마나 싼지예요.
+    <div class="legend"><span><i style="background:var(--lo-bg);border:1px solid #bfe2cc"></i>싼 날</span>
+      <span><i style="background:var(--mid-bg);border:1px solid #f0dcae"></i>보통</span>
+      <span><i style="background:var(--hi-bg);border:1px solid #f3c4be"></i>비싼 날</span>
+      <span>칸 안 숫자 = 1인당 엔</span><span>매진 = 2식 플랜 없음</span></div>
+  </div>
+  <div id="cal"></div>
+  <section id="detail" hidden aria-live="polite"></section>
+  <footer id="foot"></footer>
+</main>
+<script>
+// shortcut: 2027 Feb–Mar holidays hard-coded, extend this list before adding other months
+const HOLIDAYS = new Set(["2027-02-11","2027-02-23","2027-03-21","2027-03-22"]);
+const SITE_NAME = {rakuten:"라쿠텐 트래블", jalan:"자란"};
+const yen = n => Math.round(n).toLocaleString("ja-JP") + "엔";
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const isWork = d => d.getDay() > 0 && d.getDay() < 6 && !HOLIDAYS.has(iso(d));
+const leaveDays = d => isWork(d) + isWork(addDays(d, 1));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+
+function siteUrl(site, hotel, entry, d){
+  if (entry.url && /^https:\/\//.test(entry.url)) return entry.url;
+  if (site === "rakuten" && hotel.rakutenNo) return `https://hotel.travel.rakuten.co.jp/hotelinfo/plan/${hotel.rakutenNo}`;
+  if (site === "jalan" && hotel.jalanUrl)
+    return `${hotel.jalanUrl}?stayYear=${d.getFullYear()}&stayMonth=${d.getMonth()+1}&stayDay=${d.getDate()}&stayCount=1&roomCount=1&adultNum=2`;
+  return null;
+}
+
+// per night: hotels sorted by their cheapest site, plus the night's overall cheapest
+function summarize(night, hotels){
+  const rows = [];
+  for (const h of hotels){
+    const sites = night?.[h.id]; if (!sites) continue;
+    const priced = Object.values(sites).filter(e => e.total);
+    rows.push({h, sites, min: priced.length ? Math.min(...priced.map(e => e.total)) : null});
+  }
+  rows.sort((a, b) => (a.min ?? Infinity) - (b.min ?? Infinity));
+  return {rows, min: rows[0]?.min ?? null, soldOut: rows.length > 0 && rows.every(r => r.min === null)};
+}
+
+function render(data){
+  const hotels = data.hotels, keys = Object.keys(data.nights);
+  const S = Object.fromEntries(keys.map(k => [k, summarize(data.nights[k], hotels)]));
+  const prices = keys.map(k => S[k].min).filter(Boolean).sort((a, b) => a - b);
+  const q = p => prices[Math.floor((prices.length - 1) * p)];
+  const lo = q(1/3), hi = q(2/3);
+  const tier = m => m <= lo ? "lo" : m >= hi && hi > lo ? "hi" : "mid";
+
+  // saving vs nearest zero-leave night (within 6 days) that has a price
+  const saving = k => {
+    const d = new Date(k + "T00:00"), m = S[k].min;
+    if (!m || leaveDays(d) === 0) return null;
+    for (let i = 1; i <= 6; i++) for (const s of [i, -i]){
+      const r = addDays(d, s), rk = iso(r);
+      if (leaveDays(r) === 0 && S[rk]?.min) return S[rk].min > m ? {diff: (S[rk].min - m) / 2, ref: r} : null;
+    }
+    return null;
+  };
+
+  const months = [...new Set(keys.map(k => k.slice(0, 7)))];
+  const cal = document.getElementById("cal");
+  const dows = ["일","월","화","수","목","금","토"];
+  for (const ym of months){
+    const [y, mo] = ym.split("-").map(Number);
+    const first = new Date(y, mo - 1, 1), last = new Date(y, mo, 0).getDate();
+    cal.insertAdjacentHTML("beforeend", `<h2>${y}년 ${mo}월</h2>`);
+    const g = document.createElement("div"); g.className = "grid";
+    dows.forEach((w, i) => g.insertAdjacentHTML("beforeend", `<div class="dow ${i===0?"sun":i===6?"sat":""}">${w}</div>`));
+    for (let i = 0; i < first.getDay(); i++) g.append(document.createElement("div"));
+    for (let day = 1; day <= last; day++){
+      const d = new Date(y, mo - 1, day), k = iso(d), s = S[k];
+      const b = document.createElement("button"); b.className = "day"; b.type = "button";
+      const nc = HOLIDAYS.has(k) ? "hol" : d.getDay() === 0 ? "sun" : d.getDay() === 6 ? "sat" : "";
+      let body = `<span class="n ${nc}">${day}</span>`;
+      if (!s){ b.disabled = true; body += `<span class="p" style="color:var(--sub);font-weight:400">-</span>`; }
+      else if (s.soldOut){ b.classList.add("out"); body += `<span class="p">매진</span>`; }
+      else {
+        b.classList.add(tier(s.min));
+        const sv = saving(k);
+        if (sv) body += `<span class="s">휴가${leaveDays(d)}일 -${(sv.diff/10000).toFixed(1)}만</span>`;
+        body += `<span class="p">${Math.round(s.min / 2).toLocaleString("ja-JP")}</span>`;
+      }
+      b.innerHTML = body;
+      b.setAttribute("aria-label", `${mo}월 ${day}일 ${s ? (s.soldOut ? "매진" : "1인 " + yen(s.min / 2)) : "정보 없음"}`);
+      if (s) b.onclick = () => {
+        document.querySelectorAll(".day[aria-pressed]").forEach(x => x.removeAttribute("aria-pressed"));
+        b.setAttribute("aria-pressed", "true"); detail(d, s, saving(k));
+      };
+      g.append(b);
+    }
+    cal.append(g);
+  }
+
+  function detail(d, s, sv){
+    const el = document.getElementById("detail"), out = addDays(d, 1), L = leaveDays(d);
+    const md = x => `${x.getMonth()+1}/${x.getDate()}(${dows[x.getDay()]})`;
+    let html = `<h3>${md(d)} → ${md(out)} 1박</h3><div class="meta">${L ? `휴가 ${L}일 필요` : "휴가 없이 가능"}</div>`;
+    if (sv) html += `<div class="save">${md(sv.ref)} 숙박보다 1인 ${yen(sv.diff)} 절약</div>`;
+    for (const {h, sites, min} of s.rows){
+      html += `<div class="h"><div class="t"><span>${esc(h.nameKo)} <small style="color:var(--sub);font-weight:400">${esc(h.name)} · ${esc(h.area)}</small></span>
+               <span>${min ? "1인 " + yen(min / 2) : "매진"}</span></div>
+               <div class="info">가족탕: ${esc(h.familyBath)}<br>식사: ${esc(h.meals)} · ${esc(h.access)}</div><div class="sites">`;
+      for (const [site, e] of Object.entries(sites).sort((a, b) => (a[1].total ?? Infinity) - (b[1].total ?? Infinity))){
+        const url = siteUrl(site, h, e, d), label = `${SITE_NAME[site] ?? esc(site)} ${e.total ? yen(e.total) + " (2인)" : "2식 매진"}`;
+        html += url ? `<a href="${esc(url)}" target="_blank" rel="noopener sponsored" class="${e.total && e.total === min ? "best" : ""}">${label}</a>` : `<span>${label}</span>`;
+      }
+      html += `</div></div>`;
+    }
+    el.innerHTML = html; el.hidden = false;
+    el.scrollIntoView({behavior: "smooth", block: "start"});
+  }
+
+  document.getElementById("foot").innerHTML =
+    `요금은 2인 1실 석식+조식 포함 최저가(세금 포함)예요. 예약할 때 바뀔 수 있으니 링크에서 꼭 다시 확인하세요.<br>
+     데이터 갱신: ${esc(data.updatedAt).replace("T", " ")} · 자란 직접 확인: ${esc(data.manualCheckedAt ?? "-")}<br>
+     Supported by Rakuten Developers`;
+}
+
+fetch("data/prices.json").then(r => r.json()).then(render)
+  .catch(e => { document.getElementById("cal").innerHTML = `<p class="err">가격 데이터를 불러오지 못했어요 (${esc(e.message)}).</p>`; });
+</script>
+</body>
+</html>

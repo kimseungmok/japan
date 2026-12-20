@@ -1,0 +1,28 @@
+{
+  "_note": "API가 없는 사이트(자란 등)에서 직접 확인한 가격. total은 2인 1실 석식+조식 최저가(엔). soldOut=true는 2식 플랜이 매진.",
+  "checkedAt": "2026-12-18",
+  "prices": [
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-02-20", "total": 72900},
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-02-21", "soldOut": true},
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-02-22", "total": 46800},
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-02-24", "total": 47700},
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-02-26", "total": 46800},
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-02-27", "soldOut": true},
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-02-28", "total": 46800},
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-03-01", "total": 41400},
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-03-03", "total": 41400},
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-03-05", "total": 50400},
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-03-06", "soldOut": true},
+    {"hotelId": "kanichi", "site": "jalan", "date": "2027-03-07", "total": 46800},
+    {"hotelId": "tachibana", "site": "jalan", "date": "2027-02-20", "total": 66000},
+    {"hotelId": "tachibana", "site": "jalan", "date": "2027-02-21", "total": 88000},
+    {"hotelId": "tachibana", "site": "jalan", "date": "2027-02-22", "total": 61600},
+    {"hotelId": "tachibana", "site": "jalan", "date": "2027-02-26", "total": 59400},
+    {"hotelId": "tachibana", "site": "jalan", "date": "2027-02-27", "total": 68200},
+    {"hotelId": "tachibana", "site": "jalan", "date": "2027-02-28", "total": 59400},
+    {"hotelId": "tachibana", "site": "jalan", "date": "2027-03-01", "total": 55000},
+    {"hotelId": "tachibana", "site": "jalan", "date": "2027-03-03", "total": 55000},
+    {"hotelId": "tachibana", "site": "jalan", "date": "2027-03-06", "total": 68200},
+    {"hotelId": "tachibana", "site": "jalan", "date": "2027-03-07", "total": 61600}
+  ]
+}
