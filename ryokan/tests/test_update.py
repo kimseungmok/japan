@@ -27,6 +27,11 @@ class T(unittest.TestCase):
             self.assertEqual(cheapest_two_meal(resp), {32113: (41400, "a")})
         self.assertEqual(len(list(iter_plans(RESP_V2))), 4)
 
+    def test_missing_meal_flags_pass(self):
+        resp = {"hotels": [[{"hotelBasicInfo": {"hotelNo": 1}}, {"roomInfo": [
+            {"roomBasicInfo": {"reserveUrl": "r"}}, {"dailyCharge": {"total": 50000}}]}]]}
+        self.assertEqual(cheapest_two_meal(resp), {1: (50000, "r")})
+
     def test_empty_response(self):
         self.assertEqual(cheapest_two_meal({}), {})
 

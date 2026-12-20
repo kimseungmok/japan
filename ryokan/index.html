@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>아타미 가성비 료칸 최저가 달력</title>
-<meta name="claude:search" content="A two-month calendar of the cheapest ryokan night near Atami and Yugawara with a private family bath, dinner and breakfast. Each day shows the lowest per-person price, colored cheap to expensive, plus how much a one-day leave saves versus the nearest weekend night. Tapping a day lists the inns with prices and booking links per site.">
+<meta name="description" content="가족탕 + 석식 + 조식 료칸을 1인 2만엔대로. 아타미·유가와라 료칸의 날짜별 최저가 달력과, 휴가 하루를 붙이면 얼마나 아끼는지까지 한눈에.">
+<meta property="og:title" content="아타미 가성비 료칸 최저가 달력">
+<meta property="og:description" content="가족탕 + 석식 + 조식 료칸 날짜별 최저가. 토요일 대신 평일에 가면 1인 1만엔 넘게 아껴요.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kimseungmok.github.io/japan/ryokan/">
 <meta name="color-scheme" content="light">
 <style>
   :root{--bg:#faf7f2;--ink:#2a2420;--sub:#7a6f66;--line:#e8e0d6;--card:#fff;
@@ -173,8 +177,8 @@ function render(data){
 
   document.getElementById("foot").innerHTML =
     `요금은 2인 1실 석식+조식 포함 최저가(세금 포함)예요. 예약할 때 바뀔 수 있으니 링크에서 꼭 다시 확인하세요.<br>
-     데이터 갱신: ${esc(data.updatedAt).replace("T", " ")} · 자란 직접 확인: ${esc(data.manualCheckedAt ?? "-")}<br>
-     Supported by Rakuten Developers`;
+     데이터 갱신: ${esc(data.updatedAt).replace("T", " ")} · 자란 직접 확인: ${esc(data.manualCheckedAt ?? "-")}` +
+    (keys.some(k => Object.values(data.nights[k]).some(s => s.rakuten)) ? "<br>Supported by Rakuten Developers" : "");
 }
 
 fetch("data/prices.json").then(r => r.json()).then(render)

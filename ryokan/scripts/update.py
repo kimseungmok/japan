@@ -42,7 +42,8 @@ def cheapest_two_meal(resp):
     """{hotelNo: (total, reserveUrl)} keeping only plans with dinner AND breakfast."""
     best = {}
     for no, basic, charge in iter_plans(resp):
-        if basic.get("withDinnerFlag") != 1 or basic.get("withBreakfastFlag") != 1:
+        # absent flags pass: squeezeCondition=breakfast,dinner already filtered the plans server-side
+        if basic.get("withDinnerFlag", 1) != 1 or basic.get("withBreakfastFlag", 1) != 1:
             continue
         total = charge.get("total")
         if not total:
@@ -137,6 +138,9 @@ def main():
     start = date.fromisoformat(os.environ.get("START", "2027-02-01"))
     end = date.fromisoformat(os.environ.get("END", "2027-03-31"))
     data = build(hotels, manual, fetch_rakuten(hotels, start, end), previous)
+    if {**data, "updatedAt": None} == {**previous, "updatedAt": None}:
+        print("no change")  # keep the old timestamp so the workflow commits nothing
+        return
     out_path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"wrote {out_path} ({len(data['nights'])} nights)")
 
