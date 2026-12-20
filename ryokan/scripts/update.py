@@ -157,6 +157,51 @@ def write_summary(data, page, n=5):
     page.write_text(new, encoding="utf-8")
 
 
+def night_mins(data):
+    """{date: cheapest 2-person total across hotels and sites} for nights that have a price."""
+    out = {}
+    for d, hs in data["nights"].items():
+        totals = [e["total"] for sites in hs.values() for e in sites.values() if e.get("total")]
+        if totals:
+            out[d] = min(totals)
+    return out
+
+
+def track(history, mins, today):
+    """Append changed night prices to history; return (history, insight, new_drops)."""
+    nights, drops, new = history.setdefault("nights", {}), history.setdefault("drops", []), []
+    for d, m in mins.items():
+        seen = nights.setdefault(d, [])
+        if seen and m < seen[-1][1]:
+            new.append({"date": d, "was": seen[-1][1], "now": m, "seen": today})
+        if not seen or seen[-1][1] != m:
+            seen.append([today, m])
+    history["drops"] = (new[::-1] + drops)[:30]  # newest first, keep 30 for the feed
+    insight = {}
+    for d, seen in nights.items():
+        if d in mins:
+            insight[d] = {"low": min(v for _, v in seen)}
+            if len(seen) > 1:
+                insight[d]["was"] = seen[-2][1]
+    return history, insight, new
+
+
+def write_feed(history, path, site="https://kimseungmok.github.io/japan/ryokan/"):
+    """RSS of price drops, so people can follow the deals in any feed reader."""
+    items = []
+    for x in history["drops"]:
+        d = date.fromisoformat(x["date"])
+        title = (f"{d.month}/{d.day}({'월화수목금토일'[d.weekday()]}) 1인 {x['now'] // 2:,}엔 "
+                 f"(↓{(x['was'] - x['now']) // 2:,}엔)")
+        pub = datetime.fromisoformat(x["seen"] + "T06:00:00+09:00").strftime("%a, %d %b %Y %H:%M:%S +0900")
+        items.append(f"<item><title>{html.escape(title)}</title><link>{site}#{x['date']}</link>"
+                     f"<guid isPermaLink=\"false\">{x['date']}-{x['seen']}-{x['now']}</guid><pubDate>{pub}</pubDate></item>")
+    path.write_text('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>'
+                    f"<title>아타미 가성비 료칸 가격 하락 알림</title><link>{site}</link>"
+                    "<description>가족탕+석식+조식 료칸의 날짜별 최저가가 내려가면 알려줘요</description>"
+                    + "".join(items) + "</channel></rss>", encoding="utf-8")
+
+
 def main():
     hotels = load("hotels.json")["hotels"]
     manual = load("manual.json")
@@ -165,11 +210,18 @@ def main():
     start = date.fromisoformat(os.environ.get("START", "2027-02-01"))
     end = date.fromisoformat(os.environ.get("END", "2027-03-31"))
     data = build(hotels, manual, fetch_rakuten(hotels, start, end), previous)
+    data["insight"] = previous.get("insight", {})
     if {**data, "updatedAt": None} == {**previous, "updatedAt": None}:
         print("no change")  # keep the old timestamp so the workflow commits nothing
         return
+    hist_path = ROOT / "data" / "history.json"
+    history = json.loads(hist_path.read_text(encoding="utf-8")) if hist_path.exists() else {}
+    history, data["insight"], drops = track(history, night_mins(data), data["updatedAt"][:10])
+    hist_path.write_text(json.dumps(history, ensure_ascii=False, indent=1), encoding="utf-8")
     out_path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     write_summary(data, ROOT / "index.html")
+    write_feed(history, ROOT / "feed.xml")
+    print(f"{len(drops)} price drops")
     print(f"wrote {out_path} ({len(data['nights'])} nights)")
 
 

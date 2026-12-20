@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import tempfile  # noqa: E402
-from update import build, cheapest_two_meal, iter_plans, write_summary  # noqa: E402
+from update import build, cheapest_two_meal, iter_plans, track, write_feed, write_summary  # noqa: E402
 
 
 def plan(dinner, breakfast, total, url="u"):
@@ -48,6 +48,26 @@ class T(unittest.TestCase):
         self.assertIn("1인 20,700엔 (라쿠텐 트래블)", out)
         self.assertIn("A&lt;료칸&gt;", out)
         self.assertNotIn("2027-02-27", out)
+
+    def test_track_drop_rise_and_feed(self):
+        h, ins, new = track({}, {"2027-03-01": 46800, "2027-03-02": 50000}, "2026-12-20")
+        self.assertEqual(new, [])
+        self.assertEqual(ins["2027-03-01"], {"low": 46800})
+        h, ins, new = track(h, {"2027-03-01": 41400, "2027-03-02": 52000}, "2026-12-21")
+        self.assertEqual(new, [{"date": "2027-03-01", "was": 46800, "now": 41400, "seen": "2026-12-21"}])
+        self.assertEqual(ins["2027-03-01"], {"low": 41400, "was": 46800})
+        self.assertEqual(ins["2027-03-02"], {"low": 50000, "was": 50000})  # rose: low stays the old price
+        h, ins, new = track(h, {"2027-03-01": 41400}, "2026-12-22")  # unchanged: no new drop, no new row
+        self.assertEqual((new, len(h["nights"]["2027-03-01"]), len(h["drops"])), ([], 2, 1))
+        self.assertNotIn("2027-03-02", ins)  # no price tonight: no insight
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "f.xml"
+            write_feed(h, p)
+            import xml.etree.ElementTree as ET
+            items = ET.parse(p).getroot().findall("./channel/item")
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0].find("title").text, "3/1(월) 1인 20,700엔 (↓2,700엔)")
+        self.assertTrue(items[0].find("link").text.endswith("#2027-03-01"))
 
     def test_empty_response(self):
         self.assertEqual(cheapest_two_meal({}), {})

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>아타미 가성비 료칸 최저가 달력</title>
+<link rel="alternate" type="application/rss+xml" title="가격 하락 알림" href="feed.xml">
 <meta name="description" content="가족탕 + 석식 + 조식 료칸을 1인 2만엔대로. 아타미·유가와라 료칸의 날짜별 최저가 달력과, 휴가 하루를 붙이면 얼마나 아끼는지까지 한눈에.">
 <meta property="og:title" content="아타미 가성비 료칸 최저가 달력">
 <meta property="og:description" content="가족탕 + 석식 + 조식 료칸 날짜별 최저가. 토요일 대신 평일에 가면 1인 1만엔 넘게 아껴요.">
@@ -42,6 +43,7 @@
           padding:14px;box-shadow:0 -6px 20px rgba(60,40,20,.08)}
   #detail h3{margin:0 0 2px;font-size:16px}
   #detail .meta{color:var(--sub);font-size:13px;margin-bottom:8px}
+  #share{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:2px 8px;margin-left:6px;cursor:pointer;vertical-align:2px}
   .save{display:inline-block;background:var(--lo-bg);color:var(--lo);font-weight:700;font-size:13px;border-radius:999px;padding:2px 10px;margin:2px 0 8px}
   .h{border-top:1px solid var(--line);padding:9px 0}
   .h:first-of-type{border-top:0}
@@ -110,6 +112,7 @@ function summarize(night, hotels){
 function render(data){
   const hotels = data.hotels, keys = Object.keys(data.nights);
   const S = Object.fromEntries(keys.map(k => [k, summarize(data.nights[k], hotels)]));
+  const open = {};  // date -> opens its detail (used by #date links)
   const prices = keys.map(k => S[k].min).filter(Boolean).sort((a, b) => a - b);
   const q = p => prices[Math.floor((prices.length - 1) * p)];
   const lo = q(1/3), hi = q(2/3);
@@ -147,24 +150,29 @@ function render(data){
         b.classList.add(tier(s.min));
         const sv = saving(k);
         if (sv) body += `<span class="s">휴가${leaveDays(d)}일 -${(sv.diff/10000).toFixed(1)}만</span>`;
-        body += `<span class="p">${Math.round(s.min / 2).toLocaleString("ja-JP")}</span>`;
+        const dropped = data.insight?.[k]?.was > s.min;
+        body += `<span class="p">${dropped ? "↓" : ""}${Math.round(s.min / 2).toLocaleString("ja-JP")}</span>`;
       }
       b.innerHTML = body;
       b.setAttribute("aria-label", `${mo}월 ${day}일 ${s ? (s.soldOut ? "매진" : "1인 " + yen(s.min / 2)) : "정보 없음"}`);
-      if (s) b.onclick = () => {
+      if (s) open[k] = b.onclick = () => {
         document.querySelectorAll(".day[aria-pressed]").forEach(x => x.removeAttribute("aria-pressed"));
-        b.setAttribute("aria-pressed", "true"); detail(d, s, saving(k));
+        b.setAttribute("aria-pressed", "true"); detail(d, s, saving(k), k);
+        history.replaceState(null, "", "#" + k);  // shareable link to this night
       };
       g.append(b);
     }
     cal.append(g);
   }
 
-  function detail(d, s, sv){
+  function detail(d, s, sv, k){
     const el = document.getElementById("detail"), out = addDays(d, 1), L = leaveDays(d);
     const md = x => `${x.getMonth()+1}/${x.getDate()}(${dows[x.getDay()]})`;
-    let html = `<h3>${md(d)} → ${md(out)} 1박</h3><div class="meta">${L ? `휴가 ${L}일 필요` : "휴가 없이 가능"}</div>`;
-    if (sv) html += `<div class="save">${md(sv.ref)} 숙박보다 1인 ${yen(sv.diff)} 절약</div>`;
+    let html = `<h3>${md(d)} → ${md(out)} 1박 <button type="button" id="share">공유</button></h3><div class="meta">${L ? `휴가 ${L}일 필요` : "휴가 없이 가능"}</div>`;
+    if (sv) html += `<div class="save">${md(sv.ref)} 숙박보다 1인 ${yen(sv.diff)} 절약</div> `;
+    const ins = data.insight?.[k];
+    if (s.min && ins?.was > s.min) html += `<div class="save">가격 내려감: 1인 ${yen(ins.was / 2)} → ${yen(s.min / 2)}</div> `;
+    if (s.min && ins && s.min <= ins.low && ins.was) html += `<div class="save">지금까지 본 최저가</div>`;
     for (const {h, sites, min} of s.rows){
       html += `<div class="h"><div class="t"><span>${esc(h.nameKo)} <small style="color:var(--sub);font-weight:400">${esc(h.name)} · ${esc(h.area)}</small></span>
                <span>${min ? "1인 " + yen(min / 2) : "매진"}</span></div>
@@ -177,11 +185,20 @@ function render(data){
     }
     el.innerHTML = html; el.hidden = false;
     el.scrollIntoView({behavior: "smooth", block: "start"});
+    const sh = document.getElementById("share");
+    sh.onclick = () => {
+      const share = {title: `${md(d)} 료칸 1박 최저가`, url: location.href};
+      if (navigator.share) navigator.share(share).catch(() => {});
+      else navigator.clipboard?.writeText(location.href).then(() => { sh.textContent = "링크 복사됨"; }, () => {});
+    };
   }
+  const want = decodeURIComponent(location.hash.slice(1));
+  if (open[want]) open[want]();
 
   document.getElementById("foot").innerHTML =
     `요금은 2인 1실 석식+조식 포함 최저가(소비세 포함, 숙박세·입탕세는 현지 별도)예요. 예약할 때 바뀔 수 있으니 링크에서 꼭 다시 확인하세요.<br>
-     데이터 갱신: ${esc(data.updatedAt).replace("T", " ")} · 자란 직접 확인: ${esc(data.manualCheckedAt ?? "-")}` +
+     데이터 갱신: ${esc(data.updatedAt).replace("T", " ")} · 자란 직접 확인: ${esc(data.manualCheckedAt ?? "-")}<br>
+     <a href="feed.xml">가격 하락 알림 받기 (RSS)</a> — Feedly 같은 RSS 앱에 이 주소를 넣으면 가격이 내려갈 때 알려줘요.` +
     (keys.some(k => Object.values(data.nights[k]).some(s => s.rakuten)) ? "<br>Supported by Rakuten Developers" : "");
 }
 
