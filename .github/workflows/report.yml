@@ -1,0 +1,46 @@
+name: price-report
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency: data   # never push at the same time as update-prices
+
+jobs:
+  add:
+    # only the repo owner's reports change the site (the repo is public)
+    if: github.event.issue.user.login == github.repository_owner && contains(github.event.issue.labels.*.name, 'price')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      N: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Add report
+        env:
+          BODY: ${{ github.event.issue.body }}
+          ERR_FILE: /tmp/err.txt
+        run: python ryokan/scripts/add_report.py
+      - name: Rebuild prices
+        run: python ryokan/scripts/update.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ryokan/data ryokan/index.html
+          git diff --cached --quiet || git commit -m "가격 제보 #$N"
+          git push
+      - name: Close
+        run: |
+          gh issue close "$N" --comment "달력에 반영했어요. 1~2분 뒤 사이트에서 보여요."
+      - name: Say what went wrong
+        if: failure()
+        run: |
+          gh issue comment "$N" --body "반영 실패: $(cat /tmp/err.txt 2>/dev/null || echo 'Actions 로그를 확인해 주세요')"

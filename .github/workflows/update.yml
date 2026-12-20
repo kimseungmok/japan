@@ -7,6 +7,9 @@ on:
 
 permissions:
   contents: write
+  issues: write
+
+concurrency: data   # never push at the same time as price-report
 
 jobs:
   update:
@@ -29,6 +32,16 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ryokan/data/prices.json
+          git add ryokan/data/prices.json ryokan/index.html
           git diff --cached --quiet || git commit -m "update prices $(date -u +%F)"
           git push
+      - name: Watch Rakuten notices (app registration is down since 2026-11-09)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          t=$(curl -fsSL https://rakuten-webservice.tumblr.com/rss | grep -o '<title>[^<]*' | sed -n 2p | cut -c8-)
+          case "$t" in ""|*一時停止*|*Temporarily*) exit 0;; esac
+          gh issue list --state all --search "in:title 라쿠텐 공지" --json title --jq '.[].title' \
+            | grep -Fxq "라쿠텐 공지: $t" \
+            || gh issue create --title "라쿠텐 공지: $t" --body "새 공지가 올라왔어요. 앱 등록이 다시 되는지 확인: https://rakuten-webservice.tumblr.com/"

@@ -1,0 +1,38 @@
+name: 가격 제보
+description: 확인한 료칸 가격을 달력에 반영 (저장소 주인만 반영됨)
+title: "가격 제보"
+labels: [price]
+body:
+  - type: dropdown
+    id: hotel
+    attributes:
+      label: 숙소
+      # shortcut: hotel list is copied from ryokan/data/hotels.json, add new hotels here too
+      options:
+        - kanichi (호텔 칸이치)
+        - tachibana (료칸 다치바나)
+        - kamata (가만다)
+    validations: {required: true}
+  - type: input
+    id: date
+    attributes:
+      label: 숙박일
+      description: 체크인 날짜. 2027-03-01 또는 3/1
+    validations: {required: true}
+  - type: dropdown
+    id: site
+    attributes:
+      label: 사이트
+      options: [jalan, rakuten, ikyu, agoda]
+    validations: {required: true}
+  - type: input
+    id: total
+    attributes:
+      label: 2인 총액 (엔)
+      description: 2인 1실 석식+조식 최저가. 매진이면 비워두고 아래 체크
+  - type: checkboxes
+    id: soldout
+    attributes:
+      label: 매진
+      options:
+        - label: 2식 매진

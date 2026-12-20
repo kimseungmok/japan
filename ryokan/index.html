@@ -53,6 +53,9 @@
   .sites a.best{border-color:var(--accent);color:var(--accent);font-weight:700}
   .sites span{color:var(--sub)}
   footer{margin-top:24px;font-size:11px;color:var(--sub)}
+  #top{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:6px}
+  #top h2{font-size:14px;margin:0 0 2px}
+  #top ol{margin:0;padding-left:20px;font-size:13px;font-variant-numeric:tabular-nums}
   .err{color:var(--hi)}
 </style>
 </head>
@@ -68,6 +71,7 @@
       <span><i style="background:var(--hi-bg);border:1px solid #f3c4be"></i>비싼 날</span>
       <span>칸 안 숫자 = 1인당 엔</span><span>매진 = 2식 플랜 없음</span></div>
   </div>
+  <!--summary:start--><section id="top"><h2>가장 싼 날 TOP 5</h2><ol><li>2027-03-01(월) 호텔 칸이치 · 아타미 — 1인 20,700엔 (자란)</li><li>2027-03-03(수) 호텔 칸이치 · 아타미 — 1인 20,700엔 (자란)</li><li>2027-02-22(월) 호텔 칸이치 · 아타미 — 1인 23,400엔 (자란)</li><li>2027-02-26(금) 호텔 칸이치 · 아타미 — 1인 23,400엔 (자란)</li><li>2027-02-28(일) 호텔 칸이치 · 아타미 — 1인 23,400엔 (자란)</li></ol></section><!--summary:end-->
   <div id="cal"></div>
   <section id="detail" hidden aria-live="polite"></section>
   <footer id="foot"></footer>
@@ -75,7 +79,7 @@
 <script>
 // shortcut: 2027 Feb–Mar holidays hard-coded, extend this list before adding other months
 const HOLIDAYS = new Set(["2027-02-11","2027-02-23","2027-03-21","2027-03-22"]);
-const SITE_NAME = {rakuten:"라쿠텐 트래블", jalan:"자란"};
+const SITE_NAME = {rakuten:"라쿠텐 트래블", jalan:"자란", ikyu:"잇큐", agoda:"아고다"};
 const yen = n => Math.round(n).toLocaleString("ja-JP") + "엔";
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -164,7 +168,7 @@ function render(data){
     for (const {h, sites, min} of s.rows){
       html += `<div class="h"><div class="t"><span>${esc(h.nameKo)} <small style="color:var(--sub);font-weight:400">${esc(h.name)} · ${esc(h.area)}</small></span>
                <span>${min ? "1인 " + yen(min / 2) : "매진"}</span></div>
-               <div class="info">가족탕: ${esc(h.familyBath)}<br>식사: ${esc(h.meals)} · ${esc(h.access)}</div><div class="sites">`;
+               <div class="info">가족탕: ${esc(h.familyBath)}<br>식사: ${esc(h.meals)} · ${esc(h.access)}${h.localTax ? "<br>" + esc(h.localTax) : ""}</div><div class="sites">`;
       for (const [site, e] of Object.entries(sites).sort((a, b) => (a[1].total ?? Infinity) - (b[1].total ?? Infinity))){
         const url = siteUrl(site, h, e, d), label = `${SITE_NAME[site] ?? esc(site)} ${e.total ? yen(e.total) + " (2인)" : "2식 매진"}`;
         html += url ? `<a href="${esc(url)}" target="_blank" rel="noopener sponsored" class="${e.total && e.total === min ? "best" : ""}">${label}</a>` : `<span>${label}</span>`;
@@ -176,7 +180,7 @@ function render(data){
   }
 
   document.getElementById("foot").innerHTML =
-    `요금은 2인 1실 석식+조식 포함 최저가(세금 포함)예요. 예약할 때 바뀔 수 있으니 링크에서 꼭 다시 확인하세요.<br>
+    `요금은 2인 1실 석식+조식 포함 최저가(소비세 포함, 숙박세·입탕세는 현지 별도)예요. 예약할 때 바뀔 수 있으니 링크에서 꼭 다시 확인하세요.<br>
      데이터 갱신: ${esc(data.updatedAt).replace("T", " ")} · 자란 직접 확인: ${esc(data.manualCheckedAt ?? "-")}` +
     (keys.some(k => Object.values(data.nights[k]).some(s => s.rakuten)) ? "<br>Supported by Rakuten Developers" : "");
 }

@@ -6,7 +6,7 @@ Env:
   SITE_URL                            the domain registered as the app's "allowed website" (sent as Referer/Origin)
   START, END                          check-in date range, YYYY-MM-DD (default 2027-02-01 .. 2027-03-31)
 """
-import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -130,6 +130,33 @@ def build(hotels, manual, rakuten, previous):
     }
 
 
+SITE_KO = {"jalan": "자란", "rakuten": "라쿠텐 트래블", "ikyu": "잇큐", "agoda": "아고다"}
+
+
+def write_summary(data, page, n=5):
+    """Writes the n cheapest nights as plain HTML into the page, so search engines and AI readers see them without JS."""
+    hotels = {h["id"]: h for h in data["hotels"]}
+    best = {}  # date -> (total, hotelId, site)
+    for d, hs in data["nights"].items():
+        for hid, sites in hs.items():
+            for site, e in sites.items():
+                if e.get("total") and (d not in best or e["total"] < best[d][0]):
+                    best[d] = (e["total"], hid, site)
+    rows = []
+    for d, (total, hid, site) in sorted(best.items(), key=lambda kv: kv[1][0])[:n]:
+        h = hotels.get(hid, {"nameKo": hid, "area": ""})
+        wd = "월화수목금토일"[date.fromisoformat(d).weekday()]
+        rows.append(f"<li>{d}({wd}) {html.escape(h['nameKo'])} · {html.escape(h['area'])} — "
+                    f"1인 {total // 2:,}엔 ({SITE_KO.get(site, html.escape(site))})</li>")
+    block = f'<section id="top"><h2>가장 싼 날 TOP {n}</h2><ol>{"".join(rows)}</ol></section>'
+    text = page.read_text(encoding="utf-8")
+    new, count = re.subn(r"<!--summary:start-->.*?<!--summary:end-->",
+                         f"<!--summary:start-->{block}<!--summary:end-->", text, flags=re.S)
+    if count != 1:
+        sys.exit(f"summary markers missing in {page}")
+    page.write_text(new, encoding="utf-8")
+
+
 def main():
     hotels = load("hotels.json")["hotels"]
     manual = load("manual.json")
@@ -142,6 +169,7 @@ def main():
         print("no change")  # keep the old timestamp so the workflow commits nothing
         return
     out_path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_summary(data, ROOT / "index.html")
     print(f"wrote {out_path} ({len(data['nights'])} nights)")
 
 
